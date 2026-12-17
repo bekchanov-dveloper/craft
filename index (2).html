@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minecraft Recipe Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --dirt: #8B5A2B;
+      --grass: #5D9C3F;
+      --wood: #C6A17A;
+      --wood-dark: #8B6914;
+      --wood-light: #E8C992;
+      --slot-bg: #8B8B8B;
+      --slot-dark: #373737;
+      --accent: #55FF55;
+      --cyan: #55FFFF;
+      --warn: #FFAA00;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Press Start 2P', system-ui, monospace;
+      background: linear-gradient(180deg, #87CEEB 0%, #87CEEB 38%, var(--grass) 38%, var(--grass) 46%, var(--dirt) 46%);
+      min-height: 100vh;
+      color: #F0F0F0;
+      image-rendering: pixelated;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 15% 75%, #6B4423 1.5px, transparent 1.5px),
+        radial-gradient(circle at 65% 55%, #6B4423 2px, transparent 2px),
+        radial-gradient(circle at 40% 25%, #A06B3C 1px, transparent 1px);
+      background-size: 48px 48px, 56px 56px, 36px 36px;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 28px 16px 70px;
+    }
+    header { text-align: center; margin-bottom: 28px; }
+    h1 {
+      font-size: clamp(16px, 3.8vw, 26px);
+      color: #fff;
+      text-shadow: 3px 3px 0 #2a2a2a, -1px -1px 0 #2a2a2a, 1px -1px 0 #2a2a2a, -1px 1px 0 #2a2a2a;
+      line-height: 1.45;
+    }
+    .subtitle {
+      font-size: 10px;
+      color: #E8E8E8;
+      margin-top: 12px;
+      text-shadow: 1px 1px 0 #000;
+    }
+    .panel {
+      background: var(--wood);
+      border: 4px solid var(--wood-dark);
+      box-shadow:
+        inset 3px 3px 0 var(--wood-light),
+        inset -3px -3px 0 #6B4E16,
+        8px 8px 0 rgba(0,0,0,0.3);
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+    .search-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      font-family: inherit;
+      font-size: 12px;
+      padding: 14px;
+      background: #2d2d2d;
+      color: #fff;
+      border: 3px solid;
+      border-color: #555 #bbb #bbb #555;
+      outline: none;
+    }
+    input[type="text"]::placeholder { color: #888; }
+    input[type="text"]:focus { background: #222; }
+    button {
+      font-family: inherit;
+      font-size: 11px;
+      padding: 14px 20px;
+      cursor: pointer;
+      background: #4a4a4a;
+      color: #fff;
+      border: 3px solid;
+      border-color: #8b8b8b #2a2a2a #2a2a2a #8b8b8b;
+      text-shadow: 1px 1px 0 #000;
+    }
+    button:hover { background: #5a5a5a; }
+    button:active {
+      transform: translateY(2px);
+      border-color: #2a2a2a #8b8b8b #8b8b8b #2a2a2a;
+    }
+    button.primary {
+      background: #3a7a2a;
+      border-color: #6aba4a #1f4a15 #1f4a15 #6aba4a;
+    }
+    button.primary:hover { background: #4a8a3a; }
+    .suggestions {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      font-size: 9px;
+      padding: 8px 11px;
+      background: #3f3f3f;
+      border: 2px solid #777;
+      color: #eee;
+      cursor: pointer;
+    }
+    .chip:hover { background: #505050; border-color: var(--accent); }
+    #resultPanel { display: none; }
+    #resultPanel.visible { display: block; }
+    .item-header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .item-icon-wrap {
+      width: 72px;
+      height: 72px;
+      background: var(--slot-dark);
+      border: 3px solid;
+      border-color: #fff #555 #555 #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .item-icon-wrap img {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+      object-fit: contain;
+    }
+    .item-meta h2 {
+      font-size: 15px;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+      margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 9px;
+      padding: 5px 9px;
+      margin: 0 6px 5px 0;
+      background: #333;
+      border: 2px solid #777;
+    }
+    .badge.craftable { border-color: var(--accent); color: var(--accent); }
+    .badge.obtain { border-color: var(--cyan); color: var(--cyan); }
+    .badge.nosurvival { border-color: #ff5555; color: #ff5555; }
+    .section-title {
+      font-size: 11px;
+      color: #3a3a3a;
+      margin: 18px 0 12px;
+      text-shadow: 1px 1px 0 rgba(255,255,255,0.35);
+    }
+    .crafting-area {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+      background: #7a7a7a;
+      border: 3px solid;
+      border-color: #4a4a4a #ddd #ddd #4a4a4a;
+      padding: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      grid-template-rows: repeat(3, 56px);
+      gap: 5px;
+      background: #2a2a2a;
+      padding: 7px;
+      border: 2px solid #111;
+    }
+    .slot {
+      width: 56px;
+      height: 56px;
+      background: var(--slot-bg);
+      border: 2px solid;
+      border-color: #373737 #fff #fff #373737;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .slot.has-item { background: #c6c6c6; }
+    .slot img {
+      width: 40px;
+      height: 40px;
+      image-rendering: pixelated;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .arrow {
+      font-size: 28px;
+      color: #333;
+      text-shadow: 1px 1px 0 #eee;
+    }
+    .result-slot {
+      width: 64px;
+      height: 64px;
+      background: #c6c6c6;
+      border: 3px solid;
+      border-color: #373737 #fff #fff #373737;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .result-slot img {
+      width: 44px;
+      height: 44px;
+      image-rendering: pixelated;
+      object-fit: contain;
+    }
+    .count {
+      position: absolute;
+      bottom: 3px;
+      right: 4px;
+      font-size: 12px;
+      color: #fff;
+      text-shadow: 1px 1px 0 #000, -1px -1px 0 #000;
+      z-index: 2;
+    }
+    .slot[data-tip]:hover::after,
+    .result-slot[data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 10px;
+      padding: 7px 10px;
+      border: 2px solid #888;
+      white-space: nowrap;
+      z-index: 50;
+      pointer-events: none;
+      box-shadow: 3px 3px 0 rgba(0,0,0,0.4);
+    }
+    .ingredients {
+      margin-top: 16px;
+      font-size: 10px;
+      color: #2a2a2a;
+      line-height: 1.9;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .ing-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ddd;
+      padding: 4px 8px;
+      border: 1px solid #999;
+      font-size: 9px;
+    }
+    .ing-chip img {
+      width: 20px;
+      height: 20px;
+      image-rendering: pixelated;
+    }
+    .info-box {
+      background: #2a3a4a;
+      border: 3px solid #557799;
+      padding: 16px;
+      margin-top: 14px;
+      color: #e0f0ff;
+      font-size: 11px;
+      line-height: 1.75;
+    }
+    .info-box.obtain { background: #1e3a3a; border-color: #3a8a8a; }
+    .info-box.nosurvival { background: #3a1e1e; border-color: #8a3a3a; }
+    .info-box.note { background: #3a3a22; border-color: #887744; }
+    .info-box h3 { font-size: 12px; margin-bottom: 10px; }
+    .info-box.obtain h3 { color: var(--cyan); }
+    .info-box.nosurvival h3 { color: #ff7777; }
+    .info-box.note h3 { color: var(--warn); }
+    .info-box ul { list-style: none; }
+    .info-box li {
+      margin-bottom: 8px;
+      padding-left: 16px;
+      position: relative;
+    }
+    .info-box li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+    }
+    .no-result {
+      text-align: center;
+      padding: 28px 12px;
+      color: #333;
+      font-size: 11px;
+      line-height: 1.8;
+    }
+    .no-result .big { font-size: 32px; display: block; margin-bottom: 12px; }
+    footer {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 9px;
+      color: rgba(255,255,255,0.7);
+      text-shadow: 1px 1px 0 #000;
+      line-height: 1.7;
+    }
+    @media (max-width: 560px) {
+      .grid {
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(3, 46px);
+      }
+      .slot { width: 46px; height: 46px; }
+      .slot img { width: 32px; height: 32px; }
+      .result-slot { width: 52px; height: 52px; }
+      .result-slot img { width: 36px; height: 36px; }
+      h1 { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⛏ Minecraft<br>Recipe Finder</h1>
+      <p class="subtitle">Survival items &amp; blocks · hover slots for names</p>
+    </header>
+
+    <div class="panel">
+      <div class="search-row">
+        <input type="text" id="searchInput" placeholder="Search any item or block..." autocomplete="off" />
+        <button class="primary" id="searchBtn">Search</button>
+      </div>
+      <div class="suggestions">
+        <span class="chip" data-item="Crafting Table">Crafting Table</span>
+        <span class="chip" data-item="Diamond Pickaxe">Diamond Pickaxe</span>
+        <span class="chip" data-item="Oak Planks">Oak Planks</span>
+        <span class="chip" data-item="Torch">Torch</span>
+        <span class="chip" data-item="Iron Ingot">Iron Ingot</span>
+        <span class="chip" data-item="Netherite Ingot">Netherite Ingot</span>
+        <span class="chip" data-item="Enchanting Table">Enchanting Table</span>
+        <span class="chip" data-item="Obsidian">Obsidian</span>
+        <span class="chip" data-item="Command Block">Command Block</span>
+      </div>
+    </div>
+
+    <div class="panel" id="resultPanel"></div>
+
+    <footer>
+      Vanilla Java Edition (approx. 1.20–1.21) · Textures via public asset mirrors<br>
+      Not an official Minecraft product · Not approved by Mojang / Microsoft
+    </footer>
+  </div>
+
+  <script>
+    const TEX_BASE = "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/";
+
+    const TEX_MAP = {
+      "oak_planks":"block/oak_planks.png","cobblestone":"block/cobblestone.png","stone":"block/stone.png",
+      "oak_log":"block/oak_log.png","crafting_table":"block/crafting_table_top.png","furnace":"block/furnace_front.png",
+      "obsidian":"block/obsidian.png","glass":"block/glass.png","iron_block":"block/iron_block.png",
+      "gold_block":"block/gold_block.png","diamond_block":"block/diamond_block.png","bookshelf":"block/bookshelf.png",
+      "oak_door":"item/oak_door.png","iron_door":"item/iron_door.png","oak_trapdoor":"block/oak_trapdoor.png",
+      "ladder":"block/ladder.png","rail":"block/rail.png","oak_sign":"item/oak_sign.png","white_bed":"item/white_bed.png",
+      "white_wool":"block/white_wool.png","piston":"block/piston_side.png","sticky_piston":"block/piston_side.png",
+      "lever":"block/lever.png","redstone_torch":"block/redstone_torch.png","torch":"block/torch.png",
+      "enchanting_table":"block/enchanting_table_top.png","anvil":"block/anvil.png","glass_pane":"block/glass_pane_top.png",
+      "sugar_cane":"block/sugar_cane.png","redstone_dust":"item/redstone.png","redstone":"item/redstone.png",
+      "stick":"item/stick.png","diamond":"item/diamond.png","iron_ingot":"item/iron_ingot.png","gold_ingot":"item/gold_ingot.png",
+      "netherite_ingot":"item/netherite_ingot.png","netherite_scrap":"item/netherite_scrap.png","coal":"item/coal.png",
+      "charcoal":"item/charcoal.png","flint":"item/flint.png","string":"item/string.png","feather":"item/feather.png",
+      "leather":"item/leather.png","paper":"item/paper.png","book":"item/book.png","apple":"item/apple.png",
+      "golden_apple":"item/golden_apple.png","enchanted_golden_apple":"item/enchanted_golden_apple.png","bread":"item/bread.png",
+      "cookie":"item/cookie.png","cake":"item/cake.png","bowl":"item/bowl.png","mushroom_stew":"item/mushroom_stew.png",
+      "cooked_beef":"item/cooked_beef.png","cooked_porkchop":"item/cooked_porkchop.png","cooked_chicken":"item/cooked_chicken.png",
+      "ender_pearl":"item/ender_pearl.png","ender_eye":"item/ender_eye.png","blaze_rod":"item/blaze_rod.png",
+      "blaze_powder":"item/blaze_powder.png","slime_ball":"item/slime_ball.png","sugar":"item/sugar.png","bucket":"item/bucket.png",
+      "compass":"item/compass_00.png","clock":"item/clock_00.png","flint_and_steel":"item/flint_and_steel.png",
+      "shears":"item/shears.png","bow":"item/bow.png","arrow":"item/arrow.png","crossbow":"item/crossbow_standby.png",
+      "shield":"item/shield.png","wooden_pickaxe":"item/wooden_pickaxe.png","stone_pickaxe":"item/stone_pickaxe.png",
+      "iron_pickaxe":"item/iron_pickaxe.png","golden_pickaxe":"item/golden_pickaxe.png","diamond_pickaxe":"item/diamond_pickaxe.png",
+      "netherite_pickaxe":"item/netherite_pickaxe.png","wooden_axe":"item/wooden_axe.png","stone_axe":"item/stone_axe.png",
+      "iron_axe":"item/iron_axe.png","diamond_axe":"item/diamond_axe.png","wooden_shovel":"item/wooden_shovel.png",
+      "stone_shovel":"item/stone_shovel.png","iron_shovel":"item/iron_shovel.png","diamond_shovel":"item/diamond_shovel.png",
+      "wooden_hoe":"item/wooden_hoe.png","stone_hoe":"item/stone_hoe.png","iron_hoe":"item/iron_hoe.png",
+      "diamond_hoe":"item/diamond_hoe.png","wooden_sword":"item/wooden_sword.png","stone_sword":"item/stone_sword.png",
+      "iron_sword":"item/iron_sword.png","golden_sword":"item/golden_sword.png","diamond_sword":"item/diamond_sword.png",
+      "leather_helmet":"item/leather_helmet.png","leather_chestplate":"item/leather_chestplate.png",
+      "leather_leggings":"item/leather_leggings.png","leather_boots":"item/leather_boots.png",
+      "iron_helmet":"item/iron_helmet.png","iron_chestplate":"item/iron_chestplate.png","iron_leggings":"item/iron_leggings.png",
+      "iron_boots":"item/iron_boots.png","diamond_helmet":"item/diamond_helmet.png","diamond_chestplate":"item/diamond_chestplate.png",
+      "diamond_leggings":"item/diamond_leggings.png","diamond_boots":"item/diamond_boots.png","minecart":"item/minecart.png",
+      "oak_boat":"item/oak_boat.png","tripwire_hook":"block/tripwire_hook.png","milk_bucket":"item/milk_bucket.png",
+      "egg":"item/egg.png","cocoa_beans":"item/cocoa_beans.png","red_mushroom":"block/red_mushroom.png",
+      "brown_mushroom":"block/brown_mushroom.png","lapis_lazuli":"item/lapis_lazuli.png","emerald":"item/emerald.png",
+      "wheat":"item/wheat.png","command_block":"block/command_block_front.png","barrier":"item/barrier.png",
+      "structure_block":"block/structure_block.png","spawner":"block/spawner.png","bedrock":"block/bedrock.png",
+      "light":"item/light.png","debug_stick":"item/debug_stick.png","knowledge_book":"item/knowledge_book.png",
+      "jigsaw":"block/jigsaw_side.png","chest":"item/chest.png","stone_button":"block/stone.png","oak_button":"block/oak_planks.png"
+    };
+
+    function getTexture(id) {
+      if (!id) return null;
+      const key = id.toLowerCase().replace(/\s+/g, "_");
+      if (TEX_MAP[key]) return TEX_BASE + TEX_MAP[key];
+      return TEX_BASE + "item/" + key + ".png";
+    }
+
+    function imgTag(id) {
+      const src = getTexture(id);
+      if (!src) return "";
+      return `<img src="${src}" alt="" onerror="this.style.display='none'" loading="lazy" />`;
+    }
+
+    const DB = {
+      "oak log": { name: "Oak Log", id: "oak_log", type: "obtain", how: ["Chop oak trees in most Overworld biomes.", "Use any axe (or hand).", "Also in villages and shipwrecks."] },
+      "oak planks": { name: "Oak Planks", id: "oak_planks", type: "craft", pattern: [["oak_log",null,null],[null,null,null],[null,null,null]], count: 4, station: "Inventory / Crafting Table", note: "Any log → 4 matching planks." },
+      "stick": { name: "Stick", id: "stick", type: "craft", pattern: [[null,"oak_planks",null],[null,"oak_planks",null],[null,null,null]], count: 4 },
+      "crafting table": { name: "Crafting Table", id: "crafting_table", type: "craft", pattern: [["oak_planks","oak_planks",null],["oak_planks","oak_planks",null],[null,null,null]], count: 1, station: "Inventory" },
+      "chest": { name: "Chest", id: "chest", type: "craft", pattern: [["oak_planks","oak_planks","oak_planks"],["oak_planks",null,"oak_planks"],["oak_planks","oak_planks","oak_planks"]], count: 1 },
+      "torch": { name: "Torch", id: "torch", type: "craft", pattern: [[null,"coal",null],[null,"stick",null],[null,null,null]], count: 4, note: "Coal or Charcoal both work." },
+      "furnace": { name: "Furnace", id: "furnace", type: "craft", pattern: [["cobblestone","cobblestone","cobblestone"],["cobblestone",null,"cobblestone"],["cobblestone","cobblestone","cobblestone"]], count: 1 },
+      "cobblestone": { name: "Cobblestone", id: "cobblestone", type: "obtain", how: ["Mine stone with any pickaxe.", "Extremely common underground and in mountains."] },
+      "stone": { name: "Stone", id: "stone", type: "obtain", how: ["Smelt cobblestone in a furnace.", "Or mine stone with Silk Touch."] },
+      "wooden pickaxe": { name: "Wooden Pickaxe", id: "wooden_pickaxe", type: "craft", pattern: [["oak_planks","oak_planks","oak_planks"],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "stone pickaxe": { name: "Stone Pickaxe", id: "stone_pickaxe", type: "craft", pattern: [["cobblestone","cobblestone","cobblestone"],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "iron pickaxe": { name: "Iron Pickaxe", id: "iron_pickaxe", type: "craft", pattern: [["iron_ingot","iron_ingot","iron_ingot"],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "golden pickaxe": { name: "Golden Pickaxe", id: "golden_pickaxe", type: "craft", pattern: [["gold_ingot","gold_ingot","gold_ingot"],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "diamond pickaxe": { name: "Diamond Pickaxe", id: "diamond_pickaxe", type: "craft", pattern: [["diamond","diamond","diamond"],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "netherite pickaxe": { name: "Netherite Pickaxe", id: "netherite_pickaxe", type: "craft", pattern: [[null,null,null],[null,"diamond_pickaxe",null],[null,"netherite_ingot",null]], count: 1, station: "Smithing Table", note: "Upgrade Diamond Pickaxe + Netherite Ingot on a Smithing Table." },
+      "wooden axe": { name: "Wooden Axe", id: "wooden_axe", type: "craft", pattern: [["oak_planks","oak_planks",null],["oak_planks","stick",null],[null,"stick",null]], count: 1 },
+      "stone axe": { name: "Stone Axe", id: "stone_axe", type: "craft", pattern: [["cobblestone","cobblestone",null],["cobblestone","stick",null],[null,"stick",null]], count: 1 },
+      "iron axe": { name: "Iron Axe", id: "iron_axe", type: "craft", pattern: [["iron_ingot","iron_ingot",null],["iron_ingot","stick",null],[null,"stick",null]], count: 1 },
+      "diamond axe": { name: "Diamond Axe", id: "diamond_axe", type: "craft", pattern: [["diamond","diamond",null],["diamond","stick",null],[null,"stick",null]], count: 1 },
+      "wooden shovel": { name: "Wooden Shovel", id: "wooden_shovel", type: "craft", pattern: [[null,"oak_planks",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "stone shovel": { name: "Stone Shovel", id: "stone_shovel", type: "craft", pattern: [[null,"cobblestone",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "iron shovel": { name: "Iron Shovel", id: "iron_shovel", type: "craft", pattern: [[null,"iron_ingot",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "diamond shovel": { name: "Diamond Shovel", id: "diamond_shovel", type: "craft", pattern: [[null,"diamond",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "wooden hoe": { name: "Wooden Hoe", id: "wooden_hoe", type: "craft", pattern: [["oak_planks","oak_planks",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "stone hoe": { name: "Stone Hoe", id: "stone_hoe", type: "craft", pattern: [["cobblestone","cobblestone",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "iron hoe": { name: "Iron Hoe", id: "iron_hoe", type: "craft", pattern: [["iron_ingot","iron_ingot",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "diamond hoe": { name: "Diamond Hoe", id: "diamond_hoe", type: "craft", pattern: [["diamond","diamond",null],[null,"stick",null],[null,"stick",null]], count: 1 },
+      "shears": { name: "Shears", id: "shears", type: "craft", pattern: [[null,"iron_ingot",null],["iron_ingot",null,null],[null,null,null]], count: 1 },
+      "flint and steel": { name: "Flint and Steel", id: "flint_and_steel", type: "craft", pattern: [["iron_ingot",null,null],[null,"flint",null],[null,null,null]], count: 1 },
+      "bucket": { name: "Bucket", id: "bucket", type: "craft", pattern: [["iron_ingot",null,"iron_ingot"],[null,"iron_ingot",null],[null,null,null]], count: 1 },
+      "compass": { name: "Compass", id: "compass", type: "craft", pattern: [[null,"iron_ingot",null],["iron_ingot","redstone_dust","iron_ingot"],[null,"iron_ingot",null]], count: 1 },
+      "clock": { name: "Clock", id: "clock", type: "craft", pattern: [[null,"gold_ingot",null],["gold_ingot","redstone_dust","gold_ingot"],[null,"gold_ingot",null]], count: 1 },
+      "wooden sword": { name: "Wooden Sword", id: "wooden_sword", type: "craft", pattern: [[null,"oak_planks",null],[null,"oak_planks",null],[null,"stick",null]], count: 1 },
+      "stone sword": { name: "Stone Sword", id: "stone_sword", type: "craft", pattern: [[null,"cobblestone",null],[null,"cobblestone",null],[null,"stick",null]], count: 1 },
+      "iron sword": { name: "Iron Sword", id: "iron_sword", type: "craft", pattern: [[null,"iron_ingot",null],[null,"iron_ingot",null],[null,"stick",null]], count: 1 },
+      "golden sword": { name: "Golden Sword", id: "golden_sword", type: "craft", pattern: [[null,"gold_ingot",null],[null,"gold_ingot",null],[null,"stick",null]], count: 1 },
+      "diamond sword": { name: "Diamond Sword", id: "diamond_sword", type: "craft", pattern: [[null,"diamond",null],[null,"diamond",null],[null,"stick",null]], count: 1 },
+      "bow": { name: "Bow", id: "bow", type: "craft", pattern: [[null,"stick","string"],["stick",null,"string"],[null,"stick","string"]], count: 1 },
+      "arrow": { name: "Arrow", id: "arrow", type: "craft", pattern: [[null,"flint",null],[null,"stick",null],[null,"feather",null]], count: 4 },
+      "shield": { name: "Shield", id: "shield", type: "craft", pattern: [["oak_planks","iron_ingot","oak_planks"],["oak_planks","oak_planks","oak_planks"],[null,"oak_planks",null]], count: 1 },
+      "crossbow": { name: "Crossbow", id: "crossbow", type: "craft", pattern: [["stick","iron_ingot","stick"],["string","tripwire_hook","string"],[null,"stick",null]], count: 1 },
+      "leather helmet": { name: "Leather Helmet", id: "leather_helmet", type: "craft", pattern: [["leather","leather","leather"],["leather",null,"leather"],[null,null,null]], count: 1 },
+      "leather chestplate": { name: "Leather Chestplate", id: "leather_chestplate", type: "craft", pattern: [["leather",null,"leather"],["leather","leather","leather"],["leather","leather","leather"]], count: 1 },
+      "leather leggings": { name: "Leather Leggings", id: "leather_leggings", type: "craft", pattern: [["leather","leather","leather"],["leather",null,"leather"],["leather",null,"leather"]], count: 1 },
+      "leather boots": { name: "Leather Boots", id: "leather_boots", type: "craft", pattern: [["leather",null,"leather"],["leather",null,"leather"],[null,null,null]], count: 1 },
+      "iron helmet": { name: "Iron Helmet", id: "iron_helmet", type: "craft", pattern: [["iron_ingot","iron_ingot","iron_ingot"],["iron_ingot",null,"iron_ingot"],[null,null,null]], count: 1 },
+      "iron chestplate": { name: "Iron Chestplate", id: "iron_chestplate", type: "craft", pattern: [["iron_ingot",null,"iron_ingot"],["iron_ingot","iron_ingot","iron_ingot"],["iron_ingot","iron_ingot","iron_ingot"]], count: 1 },
+      "iron leggings": { name: "Iron Leggings", id: "iron_leggings", type: "craft", pattern: [["iron_ingot","iron_ingot","iron_ingot"],["iron_ingot",null,"iron_ingot"],["iron_ingot",null,"iron_ingot"]], count: 1 },
+      "iron boots": { name: "Iron Boots", id: "iron_boots", type: "craft", pattern: [["iron_ingot",null,"iron_ingot"],["iron_ingot",null,"iron_ingot"],[null,null,null]], count: 1 },
+      "diamond helmet": { name: "Diamond Helmet", id: "diamond_helmet", type: "craft", pattern: [["diamond","diamond","diamond"],["diamond",null,"diamond"],[null,null,null]], count: 1 },
+      "diamond chestplate": { name: "Diamond Chestplate", id: "diamond_chestplate", type: "craft", pattern: [["diamond",null,"diamond"],["diamond","diamond","diamond"],["diamond","diamond","diamond"]], count: 1 },
+      "diamond leggings": { name: "Diamond Leggings", id: "diamond_leggings", type: "craft", pattern: [["diamond","diamond","diamond"],["diamond",null,"diamond"],["diamond",null,"diamond"]], count: 1 },
+      "diamond boots": { name: "Diamond Boots", id: "diamond_boots", type: "craft", pattern: [["diamond",null,"diamond"],["diamond",null,"diamond"],[null,null,null]], count: 1 },
+      "iron ingot": { name: "Iron Ingot", id: "iron_ingot", type: "obtain", how: ["Smelt Raw Iron or Iron Ore in a furnace / blast furnace.", "Mine Iron Ore (common Y=-64 to 72).", "Also from iron golems, zombies (rare), chests."] },
+      "gold ingot": { name: "Gold Ingot", id: "gold_ingot", type: "obtain", how: ["Smelt Raw Gold / Gold Ore.", "Common in Nether and badlands.", "Piglin bartering and chests."] },
+      "diamond": { name: "Diamond", id: "diamond", type: "obtain", how: ["Mine Diamond Ore deep underground (best ~Y=-59 to -53).", "Iron or better pickaxe required.", "Also in chests."] },
+      "coal": { name: "Coal", id: "coal", type: "obtain", how: ["Mine Coal Ore (common in mountains & underground).", "Wither skeleton drops.", "Charcoal by smelting any log."] },
+      "charcoal": { name: "Charcoal", id: "charcoal", type: "obtain", how: ["Smelt any log or wood in a furnace.", "Identical to coal for fuel and torches."] },
+      "redstone dust": { name: "Redstone Dust", id: "redstone_dust", type: "obtain", how: ["Mine Redstone Ore deep underground (common below Y=16).", "Iron+ pickaxe.", "Also witches and chests."] },
+      "lapis lazuli": { name: "Lapis Lazuli", id: "lapis_lazuli", type: "obtain", how: ["Mine Lapis Ore (good around Y=0 to -32).", "Stone+ pickaxe.", "Used for enchanting."] },
+      "emerald": { name: "Emerald", id: "emerald", type: "obtain", how: ["Mine Emerald Ore in mountains.", "Best source: trading with villagers.", "Village and structure chests."] },
+      "netherite scrap": { name: "Netherite Scrap", id: "netherite_scrap", type: "obtain", how: ["Mine Ancient Debris in the Nether (best ~Y=15).", "Smelt Ancient Debris → Netherite Scrap.", "4 scraps + 4 gold ingots → Netherite Ingot."] },
+      "netherite ingot": { name: "Netherite Ingot", id: "netherite_ingot", type: "craft", pattern: [["netherite_scrap","netherite_scrap","netherite_scrap"],["netherite_scrap","gold_ingot","gold_ingot"],["gold_ingot","gold_ingot",null]], count: 1, note: "Shapeless: 4 Netherite Scrap + 4 Gold Ingots." },
+      "obsidian": { name: "Obsidian", id: "obsidian", type: "obtain", how: ["Pour water on a lava source block.", "Mine with diamond or netherite pickaxe.", "Ruined portals, woodland mansions, End."] },
+      "flint": { name: "Flint", id: "flint", type: "obtain", how: ["Dig gravel (~10% chance).", "Fortune shovel increases chance."] },
+      "string": { name: "String", id: "string", type: "obtain", how: ["Kill spiders / cave spiders.", "Break cobwebs with sword or shears."] },
+      "feather": { name: "Feather", id: "feather", type: "obtain", how: ["Kill chickens."] },
+      "leather": { name: "Leather", id: "leather", type: "obtain", how: ["Kill cows, horses, donkeys, mules, llamas.", "Rabbit hide can be crafted into leather."] },
+      "paper": { name: "Paper", id: "paper", type: "craft", pattern: [["sugar_cane","sugar_cane","sugar_cane"],[null,null,null],[null,null,null]], count: 3 },
+      "book": { name: "Book", id: "book", type: "craft", pattern: [["paper","paper",null],["paper","leather",null],[null,null,null]], count: 1 },
+      "bookshelf": { name: "Bookshelf", id: "bookshelf", type: "craft", pattern: [["oak_planks","oak_planks","oak_planks"],["book","book","book"],["oak_planks","oak_planks","oak_planks"]], count: 1 },
+      "bread": { name: "Bread", id: "bread", type: "craft", pattern: [["wheat","wheat","wheat"],[null,null,null],[null,null,null]], count: 1 },
+      "wheat": { name: "Wheat", id: "wheat", type: "obtain", how: ["Harvest fully grown wheat (plant seeds on farmland).", "Seeds from breaking grass or village farms."] },
+      "cooked beef": { name: "Cooked Beef", id: "cooked_beef", type: "obtain", how: ["Cook raw beef (cows) in furnace, smoker, or campfire."] },
+      "cooked porkchop": { name: "Cooked Porkchop", id: "cooked_porkchop", type: "obtain", how: ["Cook raw porkchop (pigs) in furnace, smoker, or campfire."] },
+      "cooked chicken": { name: "Cooked Chicken", id: "cooked_chicken", type: "obtain", how: ["Cook raw chicken in furnace, smoker, or campfire."] },
+      "apple": { name: "Apple", id: "apple", type: "obtain", how: ["Break oak or dark oak leaves (rare).", "Chests and farmer villager trades."] },
+      "golden apple": { name: "Golden Apple", id: "golden_apple", type: "craft", pattern: [["gold_ingot","gold_ingot","gold_ingot"],["gold_ingot","apple","gold_ingot"],["gold_ingot","gold_ingot","gold_ingot"]], count: 1 },
+      "enchanted golden apple": { name: "Enchanted Golden Apple", id: "enchanted_golden_apple", type: "obtain", how: ["Cannot be crafted in modern versions.", "Found in chests: desert pyramids, dungeons, mineshafts, mansions, ancient cities, bastions."] },
+      "cake": { name: "Cake", id: "cake", type: "craft", pattern: [["milk_bucket","milk_bucket","milk_bucket"],["sugar","egg","sugar"],["wheat","wheat","wheat"]], count: 1, note: "Empty buckets are returned." },
+      "cookie": { name: "Cookie", id: "cookie", type: "craft", pattern: [["wheat","cocoa_beans","wheat"],[null,null,null],[null,null,null]], count: 8 },
+      "mushroom stew": { name: "Mushroom Stew", id: "mushroom_stew", type: "craft", pattern: [["red_mushroom",null,null],["brown_mushroom","bowl",null],[null,null,null]], count: 1, note: "Shapeless. Also by milking a mooshroom with a bowl." },
+      "bowl": { name: "Bowl", id: "bowl", type: "craft", pattern: [["oak_planks",null,"oak_planks"],[null,"oak_planks",null],[null,null,null]], count: 4 },
+      "piston": { name: "Piston", id: "piston", type: "craft", pattern: [["oak_planks","oak_planks","oak_planks"],["cobblestone","iron_ingot","cobblestone"],["cobblestone","redstone_dust","cobblestone"]], count: 1 },
+      "sticky piston": { name: "Sticky Piston", id: "sticky_piston", type: "craft", pattern: [[null,"slime_ball",null],[null,"piston",null],[null,null,null]], count: 1 },
+      "redstone torch": { name: "Redstone Torch", id: "redstone_torch", type: "craft", pattern: [[null,"redstone_dust",null],[null,"stick",null],[null,null,null]], count: 1 },
+      "lever": { name: "Lever", id: "lever", type: "craft", pattern: [[null,"stick",null],[null,"cobblestone",null],[null,null,null]], count: 1 },
+      "stone button": { name: "Stone Button", id: "stone_button", type: "craft", pattern: [[null,"stone",null],[null,null,null],[null,null,null]], count: 1 },
+      "oak button": { name: "Oak Button", id: "oak_button", type: "craft", pattern: [[null,"oak_planks",null],[null,null,null],[null,null,null]], count: 1 },
+      "oak door": { name: "Oak Door", id: "oak_door", type: "craft", pattern: [["oak_planks","oak_planks",null],["oak_planks","oak_planks",null],["oak_planks","oak_planks",null]], count: 3 },
+      "iron door": { name: "Iron Door", id: "iron_door", type: "craft", pattern: [["iron_ingot","iron_ingot",null],["iron_ingot","iron_ingot",null],["iron_ingot","iron_ingot",null]], count: 1 },
+      "oak trapdoor": { name: "Oak Trapdoor", id: "oak_trapdoor", type: "craft", pattern: [["oak_planks","oak_planks","oak_planks"],["oak_planks","oak_planks","oak_planks"],[null,null,null]], count: 2 },
+      "ladder": { name: "Ladder", id: "ladder", type: "craft", pattern: [["stick",null,"stick"],["stick","stick","stick"],["stick",null,"stick"]], count: 3 },
+      "oak sign": { name: "Oak Sign", id: "oak_sign", type: "craft", pattern: [["oak_planks","oak_planks","oak_planks"],["oak_planks","oak_planks","oak_planks"],[null,"stick",null]], count: 3 },
+      "white bed": { name: "White Bed", id: "white_bed", type: "craft", pattern: [["white_wool","white_wool","white_wool"],["oak_planks","oak_planks","oak_planks"],[null,null,null]], count: 1, note: "Any matching wool color works." },
+      "white wool": { name: "White Wool", id: "white_wool", type: "obtain", how: ["Shear sheep (or kill them).", "Craft 4 string → 1 white wool.", "Dye for other colors."] },
+      "glass": { name: "Glass", id: "glass", type: "obtain", how: ["Smelt sand or red sand in a furnace."] },
+      "glass pane": { name: "Glass Pane", id: "glass_pane", type: "craft", pattern: [["glass","glass","glass"],["glass","glass","glass"],[null,null,null]], count: 16 },
+      "oak boat": { name: "Oak Boat", id: "oak_boat", type: "craft", pattern: [["oak_planks",null,"oak_planks"],["oak_planks","oak_planks","oak_planks"],[null,null,null]], count: 1 },
+      "rail": { name: "Rail", id: "rail", type: "craft", pattern: [["iron_ingot",null,"iron_ingot"],["iron_ingot","stick","iron_ingot"],["iron_ingot",null,"iron_ingot"]], count: 16 },
+      "minecart": { name: "Minecart", id: "minecart", type: "craft", pattern: [["iron_ingot",null,"iron_ingot"],["iron_ingot","iron_ingot","iron_ingot"],[null,null,null]], count: 1 },
+      "anvil": { name: "Anvil", id: "anvil", type: "craft", pattern: [["iron_block","iron_block","iron_block"],[null,"iron_ingot",null],["iron_ingot","iron_ingot","iron_ingot"]], count: 1 },
+      "iron block": { name: "Block of Iron", id: "iron_block", type: "craft", pattern: [["iron_ingot","iron_ingot","iron_ingot"],["iron_ingot","iron_ingot","iron_ingot"],["iron_ingot","iron_ingot","iron_ingot"]], count: 1 },
+      "diamond block": { name: "Block of Diamond", id: "diamond_block", type: "craft", pattern: [["diamond","diamond","diamond"],["diamond","diamond","diamond"],["diamond","diamond","diamond"]], count: 1 },
+      "gold block": { name: "Block of Gold", id: "gold_block", type: "craft", pattern: [["gold_ingot","gold_ingot","gold_ingot"],["gold_ingot","gold_ingot","gold_ingot"],["gold_ingot","gold_ingot","gold_ingot"]], count: 1 },
+      "enchanting table": { name: "Enchanting Table", id: "enchanting_table", type: "craft", pattern: [[null,"book",null],["diamond","obsidian","diamond"],["obsidian","obsidian","obsidian"]], count: 1 },
+      "ender pearl": { name: "Ender Pearl", id: "ender_pearl", type: "obtain", how: ["Kill Endermen (0–1 drop).", "Piglin bartering and chests."] },
+      "eye of ender": { name: "Eye of Ender", id: "ender_eye", type: "craft", pattern: [["ender_pearl","blaze_powder",null],[null,null,null],[null,null,null]], count: 1 },
+      "blaze powder": { name: "Blaze Powder", id: "blaze_powder", type: "craft", pattern: [[null,"blaze_rod",null],[null,null,null],[null,null,null]], count: 2 },
+      "blaze rod": { name: "Blaze Rod", id: "blaze_rod", type: "obtain", how: ["Kill Blazes in Nether fortresses."] },
+      "slimeball": { name: "Slimeball", id: "slime_ball", type: "obtain", how: ["Kill Slimes (swamps or slime chunks).", "Baby pandas can sneeze them."] },
+      "sugar": { name: "Sugar", id: "sugar", type: "craft", pattern: [[null,"sugar_cane",null],[null,null,null],[null,null,null]], count: 1 },
+      "sugar cane": { name: "Sugar Cane", id: "sugar_cane", type: "obtain", how: ["Grows near water in most biomes.", "Break and replant next to water."] },
+      "command block": { name: "Command Block", id: "command_block", type: "nosurvival", how: ["Not obtainable in Survival mode.", "Only available via commands or Creative inventory.", "Used by map makers and server admins."] },
+      "barrier": { name: "Barrier", id: "barrier", type: "nosurvival", how: ["Not obtainable in Survival.", "Invisible solid block for map makers.", "Only via commands / Creative."] },
+      "structure block": { name: "Structure Block", id: "structure_block", type: "nosurvival", how: ["Not obtainable in Survival.", "Used to save and load structures.", "Commands / Creative only."] },
+      "jigsaw": { name: "Jigsaw Block", id: "jigsaw", type: "nosurvival", how: ["Not obtainable in Survival.", "Used in structure generation.", "Commands / Creative only."] },
+      "bedrock": { name: "Bedrock", id: "bedrock", type: "nosurvival", how: ["Cannot be obtained or broken in normal Survival.", "Forms the bottom of the world and top/bottom of the Nether."] },
+      "spawner": { name: "Spawner", id: "spawner", type: "nosurvival", how: ["Cannot be obtained as an item in normal Survival.", "Found in dungeons, mineshafts, fortresses, etc."] },
+      "debug stick": { name: "Debug Stick", id: "debug_stick", type: "nosurvival", how: ["Creative / commands only.", "Lets you cycle block states. Not for Survival."] },
+      "knowledge book": { name: "Knowledge Book", id: "knowledge_book", type: "nosurvival", how: ["Not obtainable in normal Survival gameplay.", "Used to unlock recipes via commands."] },
+      "light": { name: "Light Block", id: "light", type: "nosurvival", how: ["Not obtainable in Survival.", "Invisible light source for map makers."] }
+    };
+
+    const ALIASES = {
+      "planks":"oak planks","wood":"oak log","log":"oak log","pickaxe":"diamond pickaxe","sword":"diamond sword",
+      "axe":"diamond axe","shovel":"diamond shovel","hoe":"diamond hoe","helmet":"diamond helmet",
+      "chestplate":"diamond chestplate","leggings":"diamond leggings","boots":"diamond boots","ingot":"iron ingot",
+      "redstone":"redstone dust","wool":"white wool","door":"oak door","trapdoor":"oak trapdoor","button":"stone button",
+      "boat":"oak boat","bed":"white bed","sign":"oak sign","netherite":"netherite ingot",
+      "god apple":"enchanted golden apple","notch apple":"enchanted golden apple","gapple":"golden apple",
+      "cmd":"command block","cmd block":"command block"
+    };
+
+    function normalize(s) { return s.toLowerCase().trim().replace(/\s+/g, " "); }
+
+    function findItem(query) {
+      const q = normalize(query);
+      if (!q) return null;
+      if (DB[q]) return { key: q, data: DB[q] };
+      if (ALIASES[q] && DB[ALIASES[q]]) return { key: ALIASES[q], data: DB[ALIASES[q]] };
+      const keys = Object.keys(DB);
+      let m = keys.find(k => k === q) || keys.find(k => k.startsWith(q)) || keys.find(k => k.includes(q));
+      if (m) return { key: m, data: DB[m] };
+      for (const k of keys) {
+        if (normalize(DB[k].name).includes(q)) return { key: k, data: DB[k] };
+      }
+      return null;
+    }
+
+    function prettyName(id) {
+      if (!id) return "";
+      for (const [k, v] of Object.entries(DB)) {
+        if (v.id === id) return v.name;
+      }
+      return id.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function renderSlot(id) {
+      if (!id) return `<div class="slot empty"></div>`;
+      const name = prettyName(id);
+      return `<div class="slot has-item" data-tip="${name}" title="${name}">${imgTag(id)}</div>`;
+    }
+
+    function renderResult(item) {
+      const panel = document.getElementById("resultPanel");
+      const d = item.data;
+      const mainId = d.id;
+      let badgeClass = d.type === "craft" ? "craftable" : d.type === "nosurvival" ? "nosurvival" : "obtain";
+      let badgeText = d.type === "craft" ? "Craftable" : d.type === "nosurvival" ? "Not Survival" : "Obtain only";
+
+      let html = `
+        <div class="item-header">
+          <div class="item-icon-wrap">${imgTag(mainId)}</div>
+          <div class="item-meta">
+            <h2>${d.name}</h2>
+            <span class="badge ${badgeClass}">${badgeText}</span>
+            ${d.station ? `<span class="badge">${d.station}</span>` : ""}
+          </div>
+        </div>`;
+
+      if (d.type === "craft" && d.pattern) {
+        const rows = d.pattern.map(r => [...r]);
+        while (rows.length < 3) rows.push([null,null,null]);
+        rows.forEach(r => { while (r.length < 3) r.push(null); });
+
+        html += `<div class="section-title">CRAFTING RECIPE</div>`;
+        html += `<div class="crafting-area"><div class="grid">`;
+        for (let r = 0; r < 3; r++)
+          for (let c = 0; c < 3; c++)
+            html += renderSlot(rows[r][c]);
+        html += `</div><div class="arrow">→</div>`;
+        html += `<div class="result-slot" data-tip="${d.name}" title="${d.name}">${imgTag(mainId)}`;
+        if (d.count && d.count > 1) html += `<span class="count">${d.count}</span>`;
+        html += `</div></div>`;
+
+        const ings = new Set();
+        rows.flat().forEach(x => { if (x) ings.add(x); });
+        html += `<div class="ingredients"><strong>Ingredients:</strong>`;
+        [...ings].forEach(id => {
+          html += `<span class="ing-chip">${imgTag(id)}${prettyName(id)}</span>`;
+        });
+        html += `</div>`;
+
+        if (d.note) html += `<div class="info-box note"><h3>Note</h3>${d.note}</div>`;
+      } else if (d.type === "obtain" && d.how) {
+        html += `<div class="section-title">HOW TO OBTAIN</div>`;
+        html += `<div class="info-box obtain"><h3>No crafting recipe</h3><ul>`;
+        d.how.forEach(line => html += `<li>${line}</li>`);
+        html += `</ul></div>`;
+      } else if (d.type === "nosurvival") {
+        html += `<div class="section-title">SURVIVAL STATUS</div>`;
+        html += `<div class="info-box nosurvival"><h3>Not Survival obtainable</h3><ul>`;
+        (d.how || ["This item cannot be obtained in normal Survival mode."]).forEach(line => html += `<li>${line}</li>`);
+        html += `</ul></div>`;
+      }
+
+      panel.innerHTML = html;
+      panel.classList.add("visible");
+    }
+
+    function showNotFound(query) {
+      const panel = document.getElementById("resultPanel");
+      panel.innerHTML = `
+        <div class="no-result">
+          <span class="big">❔</span>
+          <p>No exact match for "<strong>${query}</strong>" in the local database.</p>
+          <p style="margin-top:14px;font-size:10px;color:#444;">
+            Try a common name (e.g. diamond pickaxe, oak planks, iron ingot).<br>
+            Many blocks are mined or found in the world rather than crafted.
+          </p>
+          <div class="info-box" style="text-align:left;margin-top:18px;">
+            <h3 style="color:#aaa;">General tips</h3>
+            <ul>
+              <li>Ores → mine with the right pickaxe, often then smelt.</li>
+              <li>Mob drops → kill the correct mob.</li>
+              <li>Use the in-game recipe book (open inventory) for discovered recipes.</li>
+              <li>Creative-only / command-only items are marked “Not Survival” when known.</li>
+            </ul>
+          </div>
+        </div>`;
+      panel.classList.add("visible");
+    }
+
+    function doSearch() {
+      const q = document.getElementById("searchInput").value;
+      if (!q.trim()) return;
+      const found = findItem(q);
+      if (found) renderResult(found);
+      else showNotFound(q);
+    }
+
+    document.getElementById("searchBtn").addEventListener("click", doSearch);
+    document.getElementById("searchInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") doSearch();
+    });
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.getElementById("searchInput").value = chip.dataset.item;
+        doSearch();
+      });
+    });
+    document.getElementById("searchInput").focus();
+  </script>
+</body>
+</html>
